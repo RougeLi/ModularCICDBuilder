@@ -7,19 +7,23 @@ import pipeline.common.consul.ConsulKVBaseInfo
 
 class Config extends ConfigMethods {
     // Parameters passed in from outside.
-    public static String JOB_PURPOSE // use to method flowTypeInit()
-    public static String SCM
+    public static String JOB_PURPOSE
     public static String PROJECT_CODE
-    public static String GIT_URL
-    public static String GIT_CREDENTIALS_ID
-    public static int PIPELINE_TIMEOUT = 0
+
+    // Build Parameters passed in from outside.
+    public static String BUILD_TYPE // BuildTypeLabel optional
+    public static String BUILD_PLATFORM // from the pipeline.artifact.build.platform.*
     public static ArrayList<LinkedHashMap> BUILD_ARGUMENT_LIST
+
+    // Deploy Parameters passed in from outside.
     public static String MODULE
     public static LinkedHashMap<Serializable, Serializable> MODULE_ARG_MAP
 
-    // CI 相關參數
-    public static String BUILD_TYPE // BuildTypeLabel
-    public static String BUILD_PLATFORM // from the package flow.ci.*
+    // SCM Parameters passed in from outside.
+    public static String SCM
+    public static String GIT_URL
+    public static String GIT_CREDENTIALS_ID
+    public static int PIPELINE_TIMEOUT = 0
 
     // Program control flow using parameters.
     public static String JOB_STATUS
