@@ -1,57 +1,41 @@
 package pipeline.common.scm
 
-import pipeline.common.ui.panels.GitREVersion
 import pipeline.Pipeline
-import pipeline.common.util.Config
 
 class Git extends Pipeline {
 
-    static void checkout(Config config, boolean isBuildFlow) {
-        def checkoutInfoSB = new StringBuilder('### Checkout Git ###\n')
-        def gitREVersion = new GitREVersion(config)
-        String branch = "*/${BRANCH_NAME}"
-        if (isBuildFlow && !gitREVersion.isGitREVersionNone) {
-            branch = gitREVersion.gitREVersion
-            checkoutInfoSB.append("Use Git REVersion: ${branch}\n")
+    static void checkout(List<RepositoryConfig> repositories) {
+        repositories.each { repositoryConfig ->
+            String targetDir = "${env.WORKSPACE}/${repositoryConfig.name}"
+            cleanDirectory(targetDir)
+            checkout([
+                    $class           : 'GitSCM',
+                    branches         : [[name: "*/${repositoryConfig.branch}"]],
+                    extensions       : [cloneOptionMap],
+                    userRemoteConfigs: [repositoryConfig.userRemoteConfig],
+            ])
         }
-        checkoutInfoSB.append("Branch: ${branch}")
-        EchoStep(checkoutInfoSB.toString())
-        LinkedHashMap checkoutArgs = [
-                $class                           : 'GitSCM',
-                branches                         : [[name: "${branch}"]],
-                browser                          : [$class: 'AssemblaWeb', repoUrl: ''],
-                doGenerateSubmoduleConfigurations: false,
-                extensions                       : extensions,
-                submoduleCfg                     : [],
-                userRemoteConfigs                : getUserRemoteConfigs(config)
-        ]
-        EchoStep("CheckoutArgs:\n${checkoutArgs}")
-        checkout(checkoutArgs)
     }
 
-    private static ArrayList getExtensions() {
-        LinkedHashMap checkoutOptionMap = [
-                $class : 'CheckoutOption',
-                timeout: 300
-        ]
-        LinkedHashMap cloneOptionMap = [
-                $class   : 'CloneOption',
-                depth    : 0,
-                noTags   : false,
-                reference: WORKSPACE,
-                shallow  : true,
-                timeout  : 300
-        ]
-        return [checkoutOptionMap, cloneOptionMap]
+    static void cleanDirectory(String dirPath) {
+        if (fileExists(dirPath)) {
+            if (isUnix()) {
+                sh "rm -rf ${dirPath}"
+            } else {
+                bat "rmdir /S /Q ${dirPath}"
+            }
+            echo "Directory deleted: ${dirPath}"
+        } else {
+            echo "Directory does not exist: ${dirPath}"
+        }
     }
 
-    private static ArrayList getUserRemoteConfigs(Config config) {
-        LinkedHashMap remoteConfigMap = [
-                url: config.GIT_URL
+    private static Map getCloneOptionMap() {
+        return [
+                $class : 'CloneOption',
+                depth  : 0,
+                noTags : false,
+                shallow: false,
         ]
-        if (config.GIT_CREDENTIALS_ID != null) {
-            remoteConfigMap.credentialsId = config.GIT_CREDENTIALS_ID
-        }
-        return [remoteConfigMap]
     }
 }

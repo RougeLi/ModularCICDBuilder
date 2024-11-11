@@ -28,8 +28,8 @@ class Config extends ConfigMethods {
     // Program control flow using parameters.
     public static String JOB_STATUS
     public static WorkflowType WORK_FLOW
-    public static boolean PARAM_BUILD_MODE
-    public static boolean SKIP_ALL_FLOW
+    public static boolean WEBHOOK_MODE = false
+    public static boolean SKIP_ALL_FLOW = false
     public static String BUILD_LABEL
     public static String PROJECT_LABEL
     public static String BUILD_NODE

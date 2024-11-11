@@ -87,19 +87,16 @@ abstract class BaseExecutor extends Pipeline {
         switch (config.JOB_PURPOSE) {
             case 'Build':
                 config.WORK_FLOW = WorkflowType.Build
-                config.PARAM_BUILD_MODE = true
                 break
             case 'Deploy':
                 config.WORK_FLOW = WorkflowType.Deploy
-                config.PARAM_BUILD_MODE = true
                 break
-            case 'Webhook':
+            case 'WebhookDev':
                 config.WORK_FLOW = WorkflowType.Dev
-                config.PARAM_BUILD_MODE = false
+                config.WEBHOOK_MODE = true
                 break
             default:
                 config.WORK_FLOW = WorkflowType.Dev
-                config.PARAM_BUILD_MODE = true
                 break
         }
     }

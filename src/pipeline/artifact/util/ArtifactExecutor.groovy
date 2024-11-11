@@ -19,13 +19,25 @@ class ArtifactExecutor extends BaseExecutor {
 
     void executeBuildFlow() {
         if (config.SKIP_ALL_FLOW) {
+            EchoStep('Build process skipped: Job parameters indicate full skip.')
+            return
+        }
+        if (isSkipBuildProcess) {
+            EchoStep('Build process bypassed as per configuration settings.')
             return
         }
         if (!config.DO_BUILD_HANDLER.doBuild) {
+            EchoStep('Build process not triggered: ' +
+                    'Jenkinsfile configuration prevents build.')
             return
         }
         if (buildFlowClosure == null) {
-            String errorMessage = "No BUILD_PLATFORM: ${config.BUILD_PLATFORM}"
+            String errorMessage = 'Error: BUILD_PLATFORM is not specified. ' +
+                    "Platform: ${config.BUILD_PLATFORM}"
+            throw new Exception(getStepStage(errorMessage))
+        }
+        if (config.BUILD_NODE == null) {
+            String errorMessage = "Error: BUILD_NODE is not defined."
             throw new Exception(getStepStage(errorMessage))
         }
         node(config.BUILD_NODE, buildFlowClosure)
@@ -33,10 +45,17 @@ class ArtifactExecutor extends BaseExecutor {
 
     void executeDeployFlow() {
         if (config.SKIP_ALL_FLOW) {
+            EchoStep('Deployment process skipped: ' +
+                    'Job parameters indicate full skip.')
+            return
+        }
+        if (isSkipDeployProcess) {
+            EchoStep('Deployment process bypassed as per configuration settings.')
             return
         }
         ArrayList<StrategyTuple> strategyList = Manager.getStrategyList(config)
-        if (strategyList.size() == 0) {
+        if (strategyList.isEmpty()) {
+            EchoStep('No strategies found for deployment. Exiting process.')
             return
         }
         strategyList.each { StrategyTuple strategy ->
@@ -57,7 +76,7 @@ class ArtifactExecutor extends BaseExecutor {
     }
 
     private void setupBuildConfigure() {
-        if (config.WORK_FLOW == WorkflowType.Deploy) {
+        if (isSkipBuildProcess) {
             return
         }
 
@@ -66,6 +85,11 @@ class ArtifactExecutor extends BaseExecutor {
         buildNodeListInitial()
 
         buildTypeInitial()
+    }
+
+    private boolean getIsSkipBuildProcess() {
+        return !(config.WORK_FLOW == WorkflowType.Build ||
+                config.WORK_FLOW == WorkflowType.Dev)
     }
 
     /**
@@ -115,10 +139,15 @@ class ArtifactExecutor extends BaseExecutor {
     }
 
     private void setupDeployConfigure() {
-        if (config.WORK_FLOW == WorkflowType.Build) {
+        if (isSkipDeployProcess) {
             return
         }
         Manager.setupUI(config)
+    }
+
+    private boolean getIsSkipDeployProcess() {
+        return !(config.WORK_FLOW == WorkflowType.Deploy ||
+                config.WORK_FLOW == WorkflowType.Dev)
     }
 
     private void unityBasicConfigure() {
