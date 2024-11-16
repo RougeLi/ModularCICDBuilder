@@ -6,7 +6,12 @@ class UserRemoteConfig {
     String name
     String refspec
 
-    UserRemoteConfig(String url, String credentialsId = null, String name = 'origin', String refspec = '+refs/heads/*:refs/remotes/origin/*') {
+    UserRemoteConfig(
+            String url,
+            String credentialsId = null,
+            String name = 'origin',
+            String refspec = '+refs/heads/*:refs/remotes/origin/*'
+    ) {
         this.url = url
         this.credentialsId = credentialsId
         this.name = name
