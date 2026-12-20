@@ -20,7 +20,8 @@ for (path in ['src', 'vars']) {
 unit.compile()
 
 // A fresh class loader per job keeps static library state isolated.
-for (scenario in ['multi', 'legacy', 'first-run', 'disabled', 'deploy', 'invalid', 'invalid-deploy']) {
+def scenarios = ['multi', 'legacy', 'registry-precedence', 'first-run', 'disabled', 'deploy', 'invalid', 'invalid-deploy']
+for (scenario in scenarios) {
     def loader = new GroovyClassLoader(this.class.classLoader)
     loader.addClasspath(compiler.targetDirectory.path)
     def binding = new Binding([args: [fixtures.path, scenario]])

@@ -38,10 +38,10 @@ class DockerImageRegistry extends BaseStructure {
     }
 
     private static String getRegistryURL() {
-        return getEnvProperty(REGISTRY_URL) as String
+        return getEnvProperty(REGISTRY_URL) ?: getEnvProperty('GCP_REGISTRY_URL')
     }
 
     private static String getRepositoryName() {
-        return getEnvProperty(REPOSITORY_NAME) as String
+        return getEnvProperty(REPOSITORY_NAME) ?: getEnvProperty('DOCKER_ROUTER')
     }
 }

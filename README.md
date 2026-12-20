@@ -1,18 +1,34 @@
 # Modular CI/CD Builder
 
-A Jenkins Shared Library for scripted pipelines. A Jenkinsfile selects a build platform,
-declares the Git repositories to check out, and can hand deployment to a module such as
-`DockerCompose`. The entry point is [ModularArtifactPipeline](vars/ModularArtifactPipeline.groovy).
+A Jenkins Shared Library for building Docker images from one or more Git repositories.
+A single Jenkins job can build a frontend and an API from different branches, then
+deploy them together with Docker Compose. Each image gets its own build context.
+
+The Jenkinsfile describes the sources, images and deployment module. The library
+handles the steps they share, including checkout, image tagging and job parameters.
+
+## How a run works
+
+The [pipeline entry point](vars/ModularArtifactPipeline.groovy) reads the Jenkinsfile
+and hands the job to [ArtifactExecutor](src/pipeline/artifact/util/ArtifactExecutor.groovy).
+The build and deployment flows can run independently.
+
+| Phase | Responsibility | Implementation |
+| --- | --- | --- |
+| Configure | Resolve the job mode, validate source names and register Jenkins parameters. | [Configuration](vars/GenerateModularConfig.groovy) |
+| Checkout | Fetch each branch into a named workspace directory. | [SCMCheckOut](src/pipeline/stage/flow/SCMCheckOut.groovy) |
+| Build | Prepare Dockerfiles, build all images, then push the requested tags. | [Docker flow](src/pipeline/flow/actions/Docker.groovy) |
+| Deploy | Assemble Compose services and run the selected deployment stages. | [Docker Compose strategy](src/pipeline/module/strategy/DockerCompose.groovy) |
 
 ## Build two images from separate repositories
 
 Register this repository as a trusted Jenkins Global Pipeline Library. The example uses
-the library name `ModularCICD` and the branch `refactor/main`. Replace the example URLs,
+the library name `ModularCICD` and the branch `main`. Replace the example URLs,
 credential IDs and registry with your own. The selected Jenkins agent needs Git, Docker
 and permission to push images to the registry.
 
 ```groovy
-@Library('ModularCICD@refactor/main') _
+@Library('ModularCICD@main') _
 
 ModularArtifactPipeline {
     JOB_PURPOSE = 'Build'
@@ -75,9 +91,9 @@ image above is `registry.example.com/services/shop/dev/web:latest`.
 | `MODULE`, `MODULE_ARGUMENT` | Select a deployment strategy and supply its argument map. |
 | `REGISTRY_URL`, `REPOSITORY_NAME` | Set in the Jenkinsfile or provide through the Jenkins environment. |
 
-This branch leaves SCM polling and cron scheduling to the job configuration. It does
-not install a `GIT_REVISION` override. `WebhookDev` is experimental and does not select
-branches from a webhook payload.
+Configure SCM polling and cron schedules in Jenkins. The library reads the branch
+from each repository entry and does not install a `GIT_REVISION` override.
+`WebhookDev` is experimental and does not select branches from a webhook payload.
 
 ### Migrating existing jobs
 
@@ -89,6 +105,13 @@ and uses the current workspace. An explicitly empty list is rejected.
 `BUILD_WORK_FLOW_ARGS_LIST` and `MODULE_ARG_MAP` are accepted as fallbacks for
 `BUILD_ARGUMENT_LIST` and `MODULE_ARGUMENT` respectively. New keys take precedence.
 
+Each registry setting is resolved independently, from left to right.
+
+| Jenkinsfile setting | Jenkins environment | Legacy environment |
+| --- | --- | --- |
+| `REGISTRY_URL` | `REGISTRY_URL` | `GCP_REGISTRY_URL` |
+| `REPOSITORY_NAME` | `REPOSITORY_NAME` | `DOCKER_ROUTER` |
+
 ## Local verification
 
 Use Git and a JDK with a directory of Jenkins core and plugin jars. The test classpath
@@ -99,8 +122,11 @@ their dependencies. By default the runner looks in `../jenkins-lib`. To use anot
 JENKINS_LIB_DIR=/path/to/jenkins-lib bash tests/run.sh
 ```
 
-The runner compiles `src` and `vars` with the Groovy CPS transformer, creates two
-temporary Git repositories, validates checkout options with Git plugin classes and
-exercises the library with local Jenkins step doubles.
-It checks the generated Docker commands without running Docker, contacting a registry
-or deploying services.
+The [test runner](tests/run.sh) compiles the library with the Groovy CPS transformer
+used by Jenkins. The [scenarios](tests/PipelineTest.groovy) exercise two local Git
+repositories, legacy settings, first-run parameter setup, disabled builds, deployment
+file selection and invalid configurations.
+
+The tests use Git plugin classes to validate checkout options and a local Git client
+to fetch real files. Jenkins steps are simulated. Docker commands are checked as
+strings, so the tests never push images or deploy services.

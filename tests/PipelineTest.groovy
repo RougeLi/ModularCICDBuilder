@@ -111,7 +111,16 @@ Util.metaClass.'static'.searchNodeByLabel = { def pattern -> ['builder'] }
 def front = [scmType: 'git', name: 'frontend', branch: 'feature/web', url: "$fixtures/frontend", credentialsId: 'fixture-id']
 def back = [name: 'backend', branch: 'main', url: "$fixtures/backend"]
 
-if (scenario == 'invalid') {
+if (scenario == 'registry-precedence') {
+    job.env.GCP_REGISTRY_URL = 'legacy.test'
+    job.env.DOCKER_ROUTER = 'legacy-images'
+    def config = GenerateModularConfig.getConfig(job) {
+        PROJECT_CODE = 'example'
+        REGISTRY_URL = 'pipeline.test'
+    }
+    // Explicit Jenkinsfile registry, current Jenkins repository name, no legacy values.
+    assert config.DOCKER_IMAGE_NAME_GENERATOR.getDockerImage('api') == 'pipeline.test/images/example/dev/api'
+} else if (scenario == 'invalid') {
     for (badName in ['', '..', '.', '.git', '/tmp', 'path/repo', 'a\\b', 'a b', 'x;', 'x.']) {
         rejects { RepositoryConfig.fromConfig([BUILD_SCM_CONFIG_LIST: [front + [name: badName]]], null) }
     }
@@ -161,6 +170,10 @@ if (scenario == 'invalid') {
     }
     assert !job.nodes && !job.cleaned && !job.checkouts && !job.commands
 } else if (scenario == 'legacy') {
+    job.env = new Expando(
+            BRANCH_NAME: 'main', JOB_BASE_NAME: 'dev', WORKSPACE: workspace.path,
+            GCP_REGISTRY_URL: 'registry.test', DOCKER_ROUTER: 'images'
+    )
     job.call {
         JOB_PURPOSE = 'Build'
         PROJECT_CODE = 'example'
@@ -174,7 +187,9 @@ if (scenario == 'invalid') {
     }
     assert Config.MODULE_ARGUMENT == [sample: 'old']
     assert !job.cleaned && job.checkouts == [['*/main', 'fixture-id']]
-    assert job.commands[0].endsWith('-f api_Dockerfile .')
+    assert job.commands[0] == 'docker build -t registry.test/images/example/dev/api:latest ' +
+            '-t registry.test/images/example/dev/api:v1 -f api_Dockerfile .'
+    assert job.commands.last() == 'docker push registry.test/images/example/dev/api:v1'
     assert new File(workspace, 'api_Dockerfile').text.contains('# backend')
 } else if (scenario == 'deploy') {
     def config = GenerateModularConfig.getConfig(job) {
