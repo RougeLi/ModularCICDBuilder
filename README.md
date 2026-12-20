@@ -1,155 +1,106 @@
-# Modular CI/CD Builder: Streamlining Jenkins Automation
+# Modular CI/CD Builder
 
-The Modular CI/CD Builder is a pioneering toolkit that transforms the landscape of Continuous Integration and Continuous
-Deployment (CI/CD) within the Jenkins ecosystem. As a highly modular Shared Library conceived for integration with
-Jenkins Global Pipeline Libraries, it represents the epitome of innovative automation. Adopting a script-based pipeline
-approach, the project emphasizes modularity and customization, serving Jenkins Jobs with unrivaled efficiency. Designed
-to provide a flexible and scalable solution, the Modular CI/CD Builder utilizes a range of design patterns to
-effectively support complex CI/CD workflows and requirements.
+A Jenkins Shared Library for scripted pipelines. A Jenkinsfile selects a build platform,
+declares the Git repositories to check out, and can hand deployment to a module such as
+`DockerCompose`. The entry point is [ModularArtifactPipeline](vars/ModularArtifactPipeline.groovy).
 
-## Why This Project?
+## Build two images from separate repositories
 
-In a landscape where efficiency and speed are paramount, the Modular CI/CD Builder emerges as a crucial asset. It's more
-than a portfolio piece; it's my commitment to advancing automation technologies. While the project is open for community
-input and evolution, its core lies in enabling developers to achieve more with less—less time, less overhead, and fewer
-complications.
-
-## Core Features & Highlights
-
-- **Docker Integration**: Deep integration with Docker supports containerization and artifact image CI processes that
-  streamline the entire development lifecycle.
-- **Ansible Automation**: Harness the power of Ansible for advanced automation and orchestration tasks, enabling
-  scalable and manageable infrastructure with minimal effort.
-- **Linux Bash and SSH Commands**: Take control with encapsulations of Linux bash and SSH commands, offering flexibility
-  that transforms script execution and remote operations.
-- **Docker Compose Workflows**: Implement Docker Compose CD processes tailored for multi-container Docker applications,
-  simplifying complex deployments.
-- **Modularity**: Boasts easy expansion and customization of pipeline stages to suit a variety of needs.
-- **Design Patterns**: Utilizes a variety of design patterns, including Hollywood, Decorator, Delegation, and On-Demand
-  Loading, to enhance code maintainability and extensibility.
-- **Versatility**: Adaptable to a range of deployment scenarios, from simple app rollouts to intricate multiService
-  architectures.
-
-## Getting Started with Modular CI/CD Builder
-
-### Prerequisites
-
-To utilize the Modular CI/CD Builder, your Jenkins environment must be pre-configured with essential global properties.
-Key-Value pairs and Jenkins credentials form the backbone of the framework, enabling its core functionality.
-
-### Jenkinsfile Initiation & Quick Start
-
-The primary method of engaging with the Modular CI/CD Builder is through the creation of a `jenkinsfile`. This file
-should reference `ModularArtifactPipeline.groovy` located in the `vars` directory of this project and must be configured
-with the necessary parameters to initiate the pipeline. Here's how to get started:
-
-1. Ensure all prerequisites are met within your Jenkins setup.
-2. Import the Modular CI/CD Builder shared library into Jenkins.
-3. Create a `jenkinsfile` that includes and correctly sets up all required parameters for your build and deployment
-   processes.
-
-The `jenkinsfile` acts as the operational core, interfacing with the Modular CI/CD Builder to orchestrate and execute
-your CI/CD pipeline.
+Register this repository as a trusted Jenkins Global Pipeline Library. The example uses
+the library name `ModularCICD` and the branch `refactor/main`. Replace the example URLs,
+credential IDs and registry with your own. The selected Jenkins agent needs Git, Docker
+and permission to push images to the registry.
 
 ```groovy
-// A snippet showing how to structure the jenkinsfile parameters
-// Define images and build arguments
-String nextJsImage = '...' // Image for Next.js service
-String ansibleImage = '...' // Image for Ansible service
-// ... other parameter definitions ...
+@Library('ModularCICD@refactor/main') _
 
-// Define Docker Compose settings
-Map DockerComposeMap = [
-        // ... Docker Compose configurations ...
-]
-
-// Invoke the Modular Artifact Pipeline script
 ModularArtifactPipeline {
-    // ... settings and configurations ...
+    JOB_PURPOSE = 'Build'
+    PROJECT_CODE = 'shop'
+    BUILD_PLATFORM = 'docker'
+    BUILD_NODE = 'docker_build'
+    DO_BUILD = true
+    REGISTRY_URL = 'registry.example.com'
+    REPOSITORY_NAME = 'services'
+
+    BUILD_SCM_CONFIG_LIST = [
+        [name: 'frontend', branch: 'feature/web', url: 'https://git.example.com/shop/web.git', credentialsId: 'shop-read'],
+        [name: 'backend', branch: 'main', url: 'https://git.example.com/shop/api.git', credentialsId: 'shop-read']
+    ]
+    BUILD_ARGUMENT_LIST = [
+        [Image: 'web', Repository: 'frontend', Dockerfile: 'Dockerfile'],
+        [Image: 'api', Repository: 'backend', Dockerfile: 'docker/Dockerfile']
+    ]
 }
 ```
 
-A complete `jenkinsfile` example, detailing the specific parameters and structures, should be provided in the
-documentation to guide users through setting up their own pipelines.
+The first run registers any missing job parameters and skips execution. Run the job
+again after reviewing the parameters. A successful build **pushes** each image with
+`latest` and any additional tags entered in Jenkins. For a job named `dev`, the first
+image above is `registry.example.com/services/shop/dev/web:latest`.
 
-## Setup and Execution
+| Image | Dockerfile source | Generated file | Build context |
+| --- | --- | --- | --- |
+| web | `frontend/Dockerfile` | `frontend/web_Dockerfile` | `frontend` |
+| api | `backend/docker/Dockerfile` | `backend/api_Dockerfile` | `backend` |
 
-To utilize the Modular CI/CD Builder, users must first fulfill specific Jenkins setup steps, such as defining
-environmental variables and credentials. A step-by-step guide will be provided to ensure a seamless integration into the
-Jenkins pipeline.
+## Selecting sources
 
-### Configurable Parameters and Their Mappings
+- Each `BUILD_SCM_CONFIG_LIST` entry needs `name`, `branch` and `url`. Use a branch name
+  such as `main` or `feature/web`. Only Git is supported. `scmType` defaults to `GIT`.
+  Supply `credentialsId` for a private repository. Keep credentials out of URLs.
+- **Checkout replaces the contents of each named directory** under the agent workspace.
+  Names must be unique ignoring case and consist of letters, digits, underscores, dots
+  or hyphens. Start with a letter, digit or underscore and avoid trailing dots.
+- With one named repository, `Repository` is optional. With several, each build item
+  must select one by its exact name. Multiple images can use the same repository.
+  Image names must be unique ignoring case.
+- Use a repository-relative `Dockerfile`, or select a template such as
+  `DockerfileTemplate: 'next_js.StandaloneTemplate'` with `ConfigFile: 'build.env'`.
+  Template settings are read from `deployment/config/<JOB_BASE_NAME>/build.env`
+  inside the selected repository. The Next.js template requires `FROM_IMAGE` and `PROJECT_DIR`.
+- Docker Compose reads its configuration, scripts and transfer files from the repository
+  chosen by `MODULE_ARGUMENT.Repository`. The same single-repository default applies.
+  The deployment node checks out the configured sources in its own workspace.
 
-- `BUILD_PLATFORM`: Determines the build context (e.g., 'docker'). It maps to a specific Groovy script
-  like `src/pipeline/artifact/ci/build/docker.groovy` which contains the logic for Docker-based builds.
+## Job configuration
 
-- `BUILD_ARGUMENT_LIST`: Supplies the necessary arguments for the specified `BUILD_PLATFORM`. This list contains
-  configuration details like Docker image names, Dockerfile templates, and more.
+| Setting | Behavior |
+| --- | --- |
+| `JOB_PURPOSE = 'Build'` | Run the build flow only. |
+| `JOB_PURPOSE = 'Deploy'` | Run the deployment module only. |
+| `JOB_PURPOSE = 'Dev'` (default) | Evaluate both flows in order. |
+| `DO_BUILD` | Enable image builds. Defaults to `false`. |
+| `OPEN_BUILD_UI` | Allow the Jenkins `DoBuild` parameter to override `DO_BUILD`. |
+| `MODULE`, `MODULE_ARGUMENT` | Select a deployment strategy and supply its argument map. |
+| `REGISTRY_URL`, `REPOSITORY_NAME` | Set in the Jenkinsfile or provide through the Jenkins environment. |
 
-- `BUILD_TYPE`: Indicates the trigger type for the build process (e.g., 'Manual'), allowing for different types of build
-  initiation.
+This branch leaves SCM polling and cron scheduling to the job configuration. It does
+not install a `GIT_REVISION` override. `WebhookDev` is experimental and does not select
+branches from a webhook payload.
 
-- `MODULE`: Specifies the strategy module to be used (e.g., 'DockerCompose'). This maps to a Groovy script such
-  as `src/pipeline/module/strategy/DockerCompose.groovy`, which orchestrates the Continuous Deployment process using
-  Docker Compose.
+### Migrating existing jobs
 
-- `MODULE_ARG_MAP`: Provides the required arguments for the specified `MODULE`. This map includes necessary details for
-  the deployment process, like credential IDs, project names, and service configurations.
+The legacy `SCM = 'GIT'`, `GIT_URL` and optional `GIT_CREDENTIALS_ID` settings still use
+Jenkins `BRANCH_NAME` and check out at the workspace root without deleting it. Remove
+these settings when adopting `BUILD_SCM_CONFIG_LIST`. Omitting both forms skips checkout
+and uses the current workspace. An explicitly empty list is rejected.
 
-## `jenkinsfile` Example
+`BUILD_WORK_FLOW_ARGS_LIST` and `MODULE_ARG_MAP` are accepted as fallbacks for
+`BUILD_ARGUMENT_LIST` and `MODULE_ARGUMENT` respectively. New keys take precedence.
 
-A `jenkinsfile` serves as the entry point for the Jenkins pipeline, referencing the `ModularArtifactPipeline.groovy`
-script and specifying the parameters that guide the automation process. Below is a conceptual outline of
-a `jenkinsfile`:
+## Local verification
 
-```groovy
-@Library('ModularCICD@VERSION') _
+Use Git and a JDK with a directory of Jenkins core and plugin jars. The test classpath
+needs Groovy, Groovy CPS, Pipeline, Git, Structs, Generic Webhook Trigger, JSON-lib, SnakeYAML and
+their dependencies. By default the runner looks in `../jenkins-lib`. To use another location, run
 
-// Define Docker images and other parameters
-String dockerImage = 'your-docker-image'
-// ... other parameter definitions ...
-
-// Set up build and module arguments
-ArrayList buildArgs = [ /* ... build arguments ... */]
-Map moduleArgs = [/* ... module arguments ... */]
-
-// Execute the Modular Artifact Pipeline
-ModularArtifactPipeline {
-    // ... settings and configurations ...
-}
+```sh
+JENKINS_LIB_DIR=/path/to/jenkins-lib bash tests/run.sh
 ```
 
-This example illustrates how users can customize their CI/CD pipeline execution by specifying various parameters,
-adhering to the IoC principle.
-
-## Key Components
-
-### Ansible Integration
-
-- Automation scripts for generating Dockerfiles tailored for Ansible configurations, facilitating seamless integration
-  with automation tools.
-
-### CI/CD Pipeline Scripts
-
-- A suite of Groovy scripts for infrastructure builds, platform-specific builds (e.g., Android, iOS), and Docker
-  operations, demonstrating the project's adaptability to various development environments.
-
-### Deployment Configuration Management
-
-- Tools for managing deployment configurations, tags, and remote connections, showcasing sophisticated deployment
-  strategies and remote management capabilities.
-
-### Service Launch and Verification
-
-- Interfaces and scripts for launching services and verifying them post-deployment, illustrating the project's
-  commitment to reliability and service quality.
-
-### Tools and Utilities
-
-- A collection of utilities for parsing Ansible configurations and handling YAML models, emphasizing the project's
-  support for complex configuration management.
-
-### Jenkins Shared Library Variables
-
-- This component underlines the project's integration with Jenkins, facilitating the creation of modular and
-  customizable pipelines within the Jenkins ecosystem.
+The runner compiles `src` and `vars` with the Groovy CPS transformer, creates two
+temporary Git repositories, validates checkout options with Git plugin classes and
+exercises the library with local Jenkins step doubles.
+It checks the generated Docker commands without running Docker, contacting a registry
+or deploying services.

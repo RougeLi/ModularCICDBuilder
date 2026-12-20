@@ -17,18 +17,19 @@ class Manager extends Pipeline {
     private static final String UIPath = "${PackageModulePath}.ui"
 
     static void setupUI(Config config) {
-        def module = config.MODULE
-        def moduleArgs = config.MODULE_ARG_MAP
-        String className = "${UIPath}.${module}"
+        String className = "${UIPath}.${config.MODULE}"
+        Class moduleUIClass
         try {
-            Class moduleUIClass = ModuleBase.getClassLoader().loadClass(className)
-            def moduleUIObject = moduleUIClass.newInstance(config, moduleArgs) as ISetupUI
-            moduleUIObject.setupUI()
+            moduleUIClass = ModuleBase.getClassLoader().loadClass(className)
+        } catch (ClassNotFoundException ignored) {
+            new SetupUI(config, config.MODULE_ARGUMENT).setupUI()
             return
-        } catch (Exception e) {
-            EchoStep("className: ${className} is not a valid class name.\n${e}")
         }
-        new SetupUI(config, moduleArgs).setupUI()
+        def moduleUIInstance = moduleUIClass.newInstance(
+                config,
+                config.MODULE_ARGUMENT
+        ) as ISetupUI
+        moduleUIInstance.setupUI()
     }
 
     static ArrayList<StrategyTuple> getStrategyList(Config config) {
@@ -46,7 +47,7 @@ class Manager extends Pipeline {
         Class moduleStrategyClass = getModuleStrategyClass(config)
         def moduleStrategyObject = moduleStrategyClass.newInstance(
                 config,
-                config.MODULE_ARG_MAP
+                config.MODULE_ARGUMENT
         ) as IGetStrategyList
         try {
             return moduleStrategyObject.getStrategyList()

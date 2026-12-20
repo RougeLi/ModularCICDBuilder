@@ -46,7 +46,7 @@ abstract class DockerfileTemplate extends Pipeline {
         if (file == null) {
             return
         }
-        new DeploymentConfigManager('BuildWorkflowArgs')
+        new DeploymentConfigManager('BuildWorkflowArgs', buildWorkflowArgs.buildContext)
                 .readDeploymentConfigFile(file)
                 .delegateConfigToClosure(file, dockerfileVariables)
                 .verifyRequiredVariables(dockerfileVariables)
@@ -64,16 +64,21 @@ abstract class DockerfileTemplate extends Pipeline {
         if (dockerfile == null) {
             throw new Exception('dockerfile is null.')
         }
-        EchoStep("Dockerfile:\n${dockerfile}")
-        writeFile file: DOCKERFILE_NAME, text: dockerfile
+        writeFile file: dockerfilePath, text: dockerfile
     }
 
     protected void makeImageNameWithTag() {
         new MakeImageNameWithTag(
                 config,
                 buildWorkflowArgs.image,
-                DOCKERFILE_NAME
+                dockerfilePath,
+                buildWorkflowArgs.buildContext
         ).main()
+    }
+
+    protected String getDockerfilePath() {
+        String directory = buildWorkflowArgs.buildContext
+        return directory == '.' ? DOCKERFILE_NAME : "${directory}/${DOCKERFILE_NAME}"
     }
 
     protected String getDOCKERFILE_NAME() {

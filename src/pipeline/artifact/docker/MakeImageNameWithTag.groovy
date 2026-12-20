@@ -12,12 +12,14 @@ class MakeImageNameWithTag extends Pipeline {
     private Config config
     private String image
     private String dockerfileName
+    private String buildContext
     private DockerImageNameGenerator nameGenerator
 
-    MakeImageNameWithTag(Config config, String image, String dockerfileName) {
+    MakeImageNameWithTag(Config config, String image, String dockerfileName, String buildContext = '.') {
         this.config = config
         this.image = image
         this.dockerfileName = dockerfileName
+        this.buildContext = buildContext
         this.nameGenerator = config.DOCKER_IMAGE_NAME_GENERATOR
     }
 
@@ -26,6 +28,7 @@ class MakeImageNameWithTag extends Pipeline {
         BuildConfig buildConfig = new BuildConfig(dockerImage)
                 .addTag(TagLatest)
                 .setDockerfilePath(dockerfileName)
+                .setBuildContext(buildContext)
         ArrayList dockerPushConfigs = [
                 new PushConfig(dockerImage).setTag(TagLatest)
         ]

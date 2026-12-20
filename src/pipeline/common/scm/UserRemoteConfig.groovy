@@ -17,4 +17,12 @@ class UserRemoteConfig {
         this.name = name
         this.refspec = refspec
     }
+
+    LinkedHashMap toMap() {
+        LinkedHashMap remote = [url: url, name: name, refspec: refspec]
+        if (credentialsId) {
+            remote.credentialsId = credentialsId
+        }
+        return remote
+    }
 }

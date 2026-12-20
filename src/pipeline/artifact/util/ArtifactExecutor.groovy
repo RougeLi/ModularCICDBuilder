@@ -11,7 +11,7 @@ import pipeline.common.util.StrategyTuple
 import pipeline.flow.util.ActionFlow
 
 class ArtifactExecutor extends BaseExecutor {
-    private Closure buildFlowClosure = null
+    private BuildBase buildPlatform
 
     ArtifactExecutor(Config config) {
         super(config)
@@ -31,16 +31,20 @@ class ArtifactExecutor extends BaseExecutor {
                     'Jenkinsfile configuration prevents build.')
             return
         }
-        if (buildFlowClosure == null) {
-            String errorMessage = 'Error: BUILD_PLATFORM is not specified. ' +
+        ActionFlow flow = buildPlatform.getActionFlow()
+        if (flow == null) {
+            String errorMessage = 'Error: Missing or unsupported BUILD_PLATFORM. ' +
                     "Platform: ${config.BUILD_PLATFORM}"
             throw new Exception(getStepStage(errorMessage))
         }
+        new BuildNodeScript(config).run()
         if (config.BUILD_NODE == null) {
             String errorMessage = "Error: BUILD_NODE is not defined."
             throw new Exception(getStepStage(errorMessage))
         }
-        node(config.BUILD_NODE, buildFlowClosure)
+        node(config.BUILD_NODE) {
+            flow.main()
+        }
     }
 
     void executeDeployFlow() {
@@ -80,10 +84,8 @@ class ArtifactExecutor extends BaseExecutor {
             return
         }
 
-        // todo 定義job配置過程中，不應該同時去定義build階段需要的階段清單與節點
         buildPlatformInitial()
         buildNodeListInitial()
-
         buildTypeInitial()
     }
 
@@ -99,10 +101,8 @@ class ArtifactExecutor extends BaseExecutor {
         Class buildPlatformClass = BuildPlatform.getBuildPlatformClass(
                 config.BUILD_PLATFORM
         )
-        BuildBase buildPlatform = buildPlatformClass.newInstance(config)
+        buildPlatform = buildPlatformClass.newInstance(config)
         buildPlatform.main()
-        ActionFlow flow = buildPlatform.getActionFlow()
-        buildFlowClosure = flow ? { flow.main() } : null
     }
 
     /**

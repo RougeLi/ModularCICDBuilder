@@ -46,7 +46,7 @@ abstract class BaseExecutor extends Pipeline {
 
     protected void syncConfigFieldsToMap() {
         config.fillingConfigFieldsToMapValue()
-        EchoStep(config.getConstConfig())
+        EchoStep("Workflow: ${config.WORK_FLOW}, repositories: ${config.REPOSITORY_CONFIG_LIST.size()}")
     }
 
     protected void echoException(Throwable e) {
@@ -79,8 +79,8 @@ abstract class BaseExecutor extends Pipeline {
     }
 
     protected void configureNodeType() {
-        config.BUILD_NODE = JenkinsNodes.CONTROL
-        config.DEPLOY_NODE = JenkinsNodes.CONTROL
+        config.BUILD_NODE = config.BUILD_NODE ?: JenkinsNodes.CONTROL
+        config.DEPLOY_NODE = config.DEPLOY_NODE ?: JenkinsNodes.CONTROL
     }
 
     protected void configureWorkflowType() {

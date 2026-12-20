@@ -35,7 +35,7 @@ class DockerComposeAssembly extends CollectionStage {
                 throw new Exception('PROJECT_INFRA_STATE is null.')
             }
             if (config.DOCKER_IMAGE_NAME_GENERATOR == null) {
-                throw new Exception('DOCKER_IMAGE_NAME_MAKER is null.')
+                throw new Exception('DOCKER_IMAGE_NAME_GENERATOR is null.')
             }
         } catch (Exception e) {
             stage(stageData.Desc) {
@@ -122,7 +122,7 @@ class DockerComposeAssembly extends CollectionStage {
                     CombinationsList[i],
                     config.DOCKER_IMAGE_NAME_GENERATOR,
                     new SpecifyImageTag(config),
-                    new DeploymentConfigManager('ComposeService')
+                    new DeploymentConfigManager('ComposeService', config.deployDirectory)
             )
             deployers[deployTagsList[i]] = new DockerComposeDeployer(
                     composeTopLevel,

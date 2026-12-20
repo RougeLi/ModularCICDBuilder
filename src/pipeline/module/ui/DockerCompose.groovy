@@ -16,6 +16,8 @@ class DockerCompose extends SetupUI {
     }
 
     void setupUI() {
+        // Resolve the deployment source before a combined job can push any images.
+        config.getDeployDirectory()
         new SpecifyImageTag(config, artifactServices).initUIParam()
     }
 

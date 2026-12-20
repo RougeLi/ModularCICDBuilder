@@ -1,9 +1,12 @@
 package pipeline.common.util
 
+import com.cloudbees.groovy.cps.NonCPS
+import pipeline.artifact.docker.BuildWorkflowArgs
 import pipeline.artifact.docker.DockerImageNameGenerator
 import pipeline.artifact.util.DoBuildHandler
 import pipeline.common.constants.WorkflowType
 import pipeline.common.consul.ConsulKVBaseInfo
+import pipeline.common.scm.RepositoryConfig
 
 class Config extends ConfigMethods {
     // Parameters passed in from outside.
@@ -13,23 +16,21 @@ class Config extends ConfigMethods {
     // Build Parameters passed in from outside.
     public static String BUILD_TYPE // BuildTypeLabel optional
     public static String BUILD_PLATFORM // from the pipeline.artifact.build.platform.*
+    public static ArrayList<LinkedHashMap> BUILD_SCM_CONFIG_LIST
     public static ArrayList<LinkedHashMap> BUILD_ARGUMENT_LIST
 
     // Deploy Parameters passed in from outside.
     public static String MODULE
-    public static LinkedHashMap<Serializable, Serializable> MODULE_ARG_MAP
-
-    // SCM Parameters passed in from outside.
-    public static String SCM
-    public static String GIT_URL
-    public static String GIT_CREDENTIALS_ID
-    public static int PIPELINE_TIMEOUT = 0
+    public static LinkedHashMap<Serializable, Serializable> MODULE_ARGUMENT
 
     // Program control flow using parameters.
+    public static int PIPELINE_TIMEOUT = 0
     public static String JOB_STATUS
     public static WorkflowType WORK_FLOW
     public static boolean WEBHOOK_MODE = false
     public static boolean SKIP_ALL_FLOW = false
+    public static ArrayList<RepositoryConfig> REPOSITORY_CONFIG_LIST = []
+    public List<BuildWorkflowArgs> DOCKER_BUILD_ARGUMENTS
     public static String BUILD_LABEL
     public static String PROJECT_LABEL
     public static String BUILD_NODE
@@ -41,7 +42,8 @@ class Config extends ConfigMethods {
 
     /**
      * Defines a list of parameters and properties for configuring the Jenkins job.
-     * The items in the list are of type org.jenkinsci.plugins.workflow.cps.UninstantiatedDescribableWithInterpolation.
+     * The items in the list are of type
+     * org.jenkinsci.plugins.workflow.cps.UninstantiatedDescribableWithInterpolation.
      */
     public static ArrayList CONFIGURE_PROPERTIES = []
     /**
@@ -60,5 +62,10 @@ class Config extends ConfigMethods {
 
     Config(LinkedHashMap config) {
         super(config)
+    }
+
+    @NonCPS
+    String getDeployDirectory() {
+        return RepositoryConfig.directoryFor(REPOSITORY_CONFIG_LIST, MODULE_ARGUMENT?.Repository)
     }
 }

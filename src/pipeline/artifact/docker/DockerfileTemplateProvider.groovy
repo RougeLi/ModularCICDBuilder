@@ -9,22 +9,19 @@ import pipeline.common.util.Config
 class DockerfileTemplateProvider extends Pipeline {
     private Config config
     private String templatesPath
-    private ArrayList<BuildWorkflowArgs> buildWorkflowArgsList
 
     DockerfileTemplateProvider(Config config) {
         this.config = config
     }
 
     ArrayList<DockerfileTemplate> getTemplates() {
-        checkProjectCode()
-        getBuildWorkflowArgsList()
         initTemplatesPath()
         return generateDockerfileTemplates()
     }
 
     private ArrayList<DockerfileTemplate> generateDockerfileTemplates() {
         ArrayList<DockerfileTemplate> templates = []
-        buildWorkflowArgsList.each { BuildWorkflowArgs buildWorkflowArgs ->
+        config.DOCKER_BUILD_ARGUMENTS.each { BuildWorkflowArgs buildWorkflowArgs ->
             try {
                 templates << generateDockerfileTemplate(buildWorkflowArgs)
             } catch (Exception e) {
@@ -62,26 +59,6 @@ class DockerfileTemplateProvider extends Pipeline {
                 thisClassName.lastIndexOf('.')
         )
         templatesPath = "${dockerPackagePath}.templates"
-    }
-
-    private ArrayList<BuildWorkflowArgs> getBuildWorkflowArgsList() {
-        ArrayList<LinkedHashMap> maps = config.BUILD_ARGUMENT_LIST
-        if (maps == null) {
-            throw new Exception('BuildWorkflowArgsList is null.')
-        }
-        ArrayList<BuildWorkflowArgs> buildWorkflowArgsList = []
-        maps.each { LinkedHashMap buildWorkflowArgs ->
-            EchoStep("BuildWorkflowArgs: ${buildWorkflowArgs}")
-            buildWorkflowArgsList << new BuildWorkflowArgs(buildWorkflowArgs)
-        }
-        this.buildWorkflowArgsList = buildWorkflowArgsList
-    }
-
-    private void checkProjectCode() {
-        String projectCode = config.PROJECT_CODE
-        if (projectCode == null) {
-            throw new Exception('PROJECT_CODE is null.')
-        }
     }
 
     private Exception generateDockerfileTemplateException(

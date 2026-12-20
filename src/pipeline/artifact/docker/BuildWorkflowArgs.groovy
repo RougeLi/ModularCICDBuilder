@@ -1,9 +1,11 @@
 package pipeline.artifact.docker
 
 import com.cloudbees.groovy.cps.NonCPS
+import pipeline.common.scm.RepositoryConfig
 
-class BuildWorkflowArgs {
+class BuildWorkflowArgs implements Serializable {
     private static final String IMAGE = EBuildWorkflowArgKey.Image.name()
+    private static final String REPOSITORY = EBuildWorkflowArgKey.Repository.name()
     private static final String TEMPLATE = EBuildWorkflowArgKey.DockerfileTemplate.name()
     private static final String CONFIG_FILE = EBuildWorkflowArgKey.ConfigFile.name()
     private static final String DOCKERFILE = EBuildWorkflowArgKey.Dockerfile.name()
@@ -12,11 +14,29 @@ class BuildWorkflowArgs {
     private String dockerfileTemplate
     private String configFile
     private String dockerfile
+    final String buildContext
 
-    BuildWorkflowArgs(LinkedHashMap buildWorkflowArgs) {
+    BuildWorkflowArgs(LinkedHashMap buildWorkflowArgs, List<RepositoryConfig> repositories = []) {
+        buildContext = RepositoryConfig.directoryFor(repositories, buildWorkflowArgs[REPOSITORY])
         initImage(buildWorkflowArgs)
         initConfigFile(buildWorkflowArgs)
         initTemplateInfo(buildWorkflowArgs)
+    }
+
+    static List<BuildWorkflowArgs> parse(List arguments, List<RepositoryConfig> repositories) {
+        if (!arguments) {
+            throw new IllegalArgumentException('Docker requires a non-empty BUILD_ARGUMENT_LIST.')
+        }
+        Set<String> images = new HashSet<>()
+        List<BuildWorkflowArgs> builds = []
+        for (def argument : arguments) {
+            def build = new BuildWorkflowArgs(argument, repositories)
+            if (!images.add(build.image.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Duplicate Docker image: ${build.image}")
+            }
+            builds << build
+        }
+        return builds
     }
 
     String getImage() {
@@ -38,8 +58,8 @@ class BuildWorkflowArgs {
     @NonCPS
     private void initImage(LinkedHashMap buildWorkflowArgs) {
         String image = buildWorkflowArgs[IMAGE]
-        if (image == null || image.isEmpty()) {
-            throw new Exception('Image is null or empty.')
+        if (!image || !(image ==~ /[A-Za-z0-9][A-Za-z0-9._-]*/)) {
+            throw new IllegalArgumentException('Image must be a single Docker image name.')
         }
         this.image = image
     }

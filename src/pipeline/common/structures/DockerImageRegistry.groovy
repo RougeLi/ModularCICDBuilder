@@ -14,14 +14,14 @@ class DockerImageRegistry extends BaseStructure {
     }
 
     protected void structureInitProcess() {
-        setConfigProperty('DOCKER_IMAGE_NAME_MAKER', nameGenerator)
+        setConfigProperty('DOCKER_IMAGE_NAME_GENERATOR', nameGenerator)
     }
 
     private DockerImageNameGenerator getNameGenerator() {
         String registryURL = (config.containsKey(REGISTRY_URL)) ?
-                config[REGISTRY_URL] as String : registryURL
+                config[REGISTRY_URL] as String : getRegistryURL()
         String repositoryName = (config.containsKey(REPOSITORY_NAME)) ?
-                config[REPOSITORY_NAME] as String : repositoryName
+                config[REPOSITORY_NAME] as String : getRepositoryName()
         String projectCode = config[PROJECT_CODE] as String
         if (!registryURL || !repositoryName || !projectCode) {
             EchoStep('Warning: One or more required parameters (REGISTRY_URL, ' +

@@ -18,7 +18,6 @@ class BuildNodeScript extends Pipeline {
     }
 
     void run() {
-        buildNode.initUIParam()
         selectedNode = buildNode.selectedNode
         if (!setupNodeSelection) {
             config.BUILD_NODE = "${config.BUILD_LABEL}||${config.PROJECT_LABEL}"

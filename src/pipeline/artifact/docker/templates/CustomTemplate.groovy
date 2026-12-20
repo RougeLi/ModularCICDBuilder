@@ -17,7 +17,7 @@ class CustomTemplate extends DockerfileTemplate {
     void generateDockerfile() {
         String dockerfile = buildWorkflowArgs.dockerfile
         def manager = new DeploymentConfigManager(
-                'CustomTemplate',
+                'CustomTemplate', buildWorkflowArgs.buildContext
         )
         dockerfileContent = manager.getFileContent(dockerfile, true)
     }
@@ -27,7 +27,6 @@ class CustomTemplate extends DockerfileTemplate {
         if (dockerfileContent == null) {
             throw new Exception('dockerfile is null.')
         }
-        EchoStep("Dockerfile:\n${dockerfileContent}")
-        writeFile file: DOCKERFILE_NAME, text: dockerfileContent
+        writeFile file: dockerfilePath, text: dockerfileContent
     }
 }

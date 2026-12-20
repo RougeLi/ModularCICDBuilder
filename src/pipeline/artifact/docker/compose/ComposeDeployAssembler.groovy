@@ -25,7 +25,7 @@ class ComposeDeployAssembler extends ShellScriptSplicer {
         this.config = config
         this.composeDeploymentConfig = composeDeploymentConfig
         this.configManager = new DeploymentConfigManager(
-                'DockerCompose'
+                'DockerCompose', config.deployDirectory
         )
     }
 

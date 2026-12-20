@@ -35,6 +35,14 @@ abstract class Steps extends Base {
         callMethod('checkout', [args])
     }
 
+    static void deleteDir() {
+        if (mode == ScriptMode.jenkins) {
+            script.deleteDir()
+            return
+        }
+        callMethod('deleteDir', [])
+    }
+
     /**
      * 調用 ansible 劇本
      * @param args [playbook: String, ...(optional)]

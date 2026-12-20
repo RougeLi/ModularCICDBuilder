@@ -10,15 +10,17 @@ class DeploymentConfigManager extends Pipeline {
     private static final String YML = 'yml'
     private static final String newLineRegex = /\r?\n/
     private String deploymentConfigPrefix
+    private final String directory
     private static final String deploymentConfigPath = 'deployment/config'
     private Map<String, DeploymentConfigFile> deploymentConfigFiles = [:]
 
-    DeploymentConfigManager(String deploymentConfigPrefix) {
+    DeploymentConfigManager(String deploymentConfigPrefix, String directory = '.') {
         this.deploymentConfigPrefix = deploymentConfigPrefix
+        this.directory = directory
     }
 
-    static String getFilePath(String file) {
-        String filePath = "$WORKSPACE/$file"
+    String getFilePath(String file) {
+        String filePath = "$WORKSPACE/${relativePath(file)}"
         if (fileExists(filePath)) {
             return filePath
         }
@@ -43,7 +45,6 @@ class DeploymentConfigManager extends Pipeline {
         String filePath = getConfigPath(file, customPathMode)
         EchoStep(echoPrepareReadFile(filePath))
         String fileContent = toReadFileContent(filePath)
-        EchoStep(echoFileContent(file, fileContent))
         deploymentConfigFiles[file] = new DeploymentConfigFile(
                 file,
                 fileExtension,
@@ -101,30 +102,27 @@ class DeploymentConfigManager extends Pipeline {
                 .toString()
     }
 
-    private String echoFileContent(String file, String fileContent) {
-        new StringBuilder()
-                .append("File: ${file}\n")
-                .append("${deploymentConfigPrefix}Content:\n")
-                .append(fileContent)
-                .toString()
+    private String relativePath(String file) {
+        if (directory == '.') {
+            return file
+        }
+        if (file.startsWith('/') || file.contains('\\') ||
+                file.tokenize('/').contains('..') || file ==~ /[A-Za-z]:.*/) {
+            throw new IllegalArgumentException('File paths must be relative to the selected repository.')
+        }
+        return "${directory}/${file}"
     }
 
-    private static String getConfigPath(
+    private String getConfigPath(
             String configFile,
             boolean customPathMode
     ) {
         if (customPathMode) {
-            return configFile
+            return relativePath(configFile)
         }
 
-        return new StringBuilder()
-                .append(WORKSPACE)
-                .append('/')
-                .append(deploymentConfigPath)
-                .append('/')
-                .append(JOB_BASE_NAME)
-                .append('/')
-                .append(configFile)
+        String path = "${deploymentConfigPath}/${JOB_BASE_NAME}/${configFile}"
+        return "${WORKSPACE}/${relativePath(path)}"
     }
 
     private static String getFileExtension(String file) {
